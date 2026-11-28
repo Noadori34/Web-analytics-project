@@ -1,0 +1,44 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\silvi\\source\\repos\\Web-analytics-project-1\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Users\\silvi\\source\\repos\\Web-analytics-project\\WebAnalytics.py||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 2,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{116d2292-e37d-41cd-a077-ebacac4c8cc4}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{1c4feeaa-4718-4aa9-859d-94ce25d182ba}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "WebAnalytics.py",
+              "DocumentMoniker": "C:\\Users\\silvi\\source\\repos\\Web-analytics-project\\WebAnalytics.py",
+              "RelativeDocumentMoniker": "..\\Web-analytics-project\\WebAnalytics.py",
+              "ToolTip": "C:\\Users\\silvi\\source\\repos\\Web-analytics-project\\WebAnalytics.py",
+              "RelativeToolTip": "..\\Web-analytics-project\\WebAnalytics.py",
+              "ViewState": "AgIAACkBAAAAAAAAAAAcwEwBAAByAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.002457|",
+              "WhenOpened": "2026-11-28T14:53:49.169Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
