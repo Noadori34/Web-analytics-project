@@ -1,7 +1,6 @@
 ﻿from pathlib import Path
 import re
 import pandas as pd
-import networkx as nx
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
@@ -16,11 +15,7 @@ st.markdown(
     div[data-testid="stMetric"] {
         background-color: var(--secondary-background-color);
         color: var(--text-color);
-        border: 1px solid color-mix(
-            in srgb,
-            var(--text-color) 15%,
-            transparent
-        );
+        border: 1px solid color-mix(in srgb, var(--text-color) 15%, transparent);
         border-radius: 12px;
         padding: 14px 18px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -28,6 +23,18 @@ st.markdown(
 
     div[data-testid="stMetric"] * {
         color: var(--text-color);
+    }
+
+    [data-testid="stMetricDelta"] svg {
+        display: none;
+    }
+
+    [data-testid="stMetricDelta"] {
+        width: fit-content;
+        border-radius: 999px;
+        padding: 3px 9px;
+        margin-top: 4px;
+        background: color-mix(in srgb, var(--text-color) 10%, transparent);
     }
     </style>
     """,
@@ -64,18 +71,44 @@ def show_fig(fig, height: int = 400, r: int = 10, **layout_kwargs):
 
 @st.cache_data
 def load_data():
-    d2, d3, d4 = Path("Datasets"), Path("salary_model_results/regression"), Path("graph_analysis_results")
-    combined = pd.read_csv(d2 / "final_combined_data_tech_only.csv")
-    skills_clean = pd.read_csv(d2 / "job_skills_clean.csv")
-    freq = pd.read_csv(d2 / "skill_frequency_stats.csv")
+    project_root = Path(__file__).resolve().parent
+    d2 = project_root / "Datasets"
+    d3 = project_root / "salary_model_results" / "regression"
+    d4 = project_root / "graph_analysis_results"
+
+    required_files = {
+        "combined postings": d2 / "final_combined_data_tech_only.csv",
+        "clean skills": d2 / "job_skills_clean.csv",
+        "skill frequency": d2 / "skill_frequency_stats.csv",
+        "seniority demand": d2 / "skill_by_seniority.csv",
+        "work mode demand": d2 / "skill_by_workmode.csv",
+        "salary sample": d3 / "salary_analysis_sample.csv",
+        "salary coefficients": d3 / "salary_coefficients.csv",
+        "salary model metrics": d3 / "salary_model_results.csv",
+        "centrality": d4 / "centrality_results.csv",
+        "network edges": d4 / "network_edges.csv",
+        "community summary": d4 / "community_summary.csv",
+        "node layout": d4 / "node_layout.csv",
+    }
+
+    missing = [str(path) for path in required_files.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing required project files:\n- " + "\n- ".join(missing)
+        )
+
+    combined = pd.read_csv(required_files["combined postings"])
+    skills_clean = pd.read_csv(required_files["clean skills"])
+    freq = pd.read_csv(required_files["skill frequency"])
     by_seniority = pd.read_csv(d2 / "skill_by_seniority.csv")
     by_workmode = pd.read_csv(d2 / "skill_by_workmode.csv")
-    sal_df = pd.read_csv(d3 / "salary_analysis_sample.csv")
-    sal_coef = pd.read_csv(d3 / "salary_coefficients.csv").drop(columns=["skill"], errors="ignore")
-    metrics_df = pd.read_csv(d3 / "salary_model_results.csv")
-    centrality = pd.read_csv(d4 / "centrality_results.csv")
-    edges = pd.read_csv(d4 / "network_edges.csv")
-    comm_df = pd.read_csv(d4 / "community_summary.csv")
+    sal_df = pd.read_csv(required_files["salary sample"])
+    sal_coef = pd.read_csv(required_files["salary coefficients"]).drop(columns=["skill"], errors="ignore")
+    metrics_df = pd.read_csv(required_files["salary model metrics"])
+    centrality = pd.read_csv(required_files["centrality"])
+    edges = pd.read_csv(required_files["network edges"])
+    comm_df = pd.read_csv(required_files["community summary"])
+    layout = pd.read_csv(required_files["node layout"])
 
     for df in [freq, by_seniority, by_workmode, centrality]:
         df["skill_id"] = df["skill"].astype(str).str.strip().str.lower()
@@ -86,15 +119,15 @@ def load_data():
         edges[col] = edges[col].astype(str).str.strip().str.lower()
         edges[f"label_{col[-1]}"] = edges[col].map(clean_label)
 
-    cent_cols = [c for c in ["skill_id", "degree", "weighted_degree", "pagerank", "betweenness", "community_id", "community_label"] if c in centrality.columns]
-    master = freq.merge(sal_coef, on="skill_col", how="left", suffixes=("_full", "_sal")).merge(centrality[cent_cols], on="skill_id", how="left")
+    layout["skill"] = layout["skill"].astype(str).str.strip().str.lower()
+    layout = layout.rename(columns={"skill": "skill_id", "skill_label": "layout_skill_label"})
 
-    G = nx.Graph()
-    G.add_nodes_from(master["skill_id"])
-    G.add_weighted_edges_from(edges[["skill_1", "skill_2", "job_count"]].itertuples(index=False, name=None))
-    pos = nx.spring_layout(G, seed=42, weight="weight", iterations=250)
-    master["x"] = master["skill_id"].map(lambda s: float(pos[s][0]))
-    master["y"] = master["skill_id"].map(lambda s: float(pos[s][1]))
+    cent_cols = [c for c in ["skill_id", "degree", "weighted_degree", "pagerank", "betweenness", "community_id", "community_label"] if c in centrality.columns]
+    master = freq.merge(sal_coef, on="skill_col", how="left", suffixes=("_full", "_sal"))
+    master = master.merge(centrality[cent_cols], on="skill_id", how="left")
+    master = master.merge(layout[["skill_id", "x", "y"]], on="skill_id", how="left")
+
+    master[["x", "y"]] = master[["x", "y"]].fillna(0.0)
 
     return combined, skills_clean, freq, by_seniority, by_workmode, sal_df, metrics_df, comm_df, master, edges
 
@@ -113,11 +146,26 @@ with tab1:
     n_matched = combined_df["job_uid"].isin(set(skills_clean_df["job_uid"])).sum()
 
     m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("Total Postings", f"{len(combined_df):,}", f"{100*n_matched/len(combined_df):.1f}% with validated skills")
+    m1.metric(
+        "Total Postings",
+        f"{len(combined_df):,}",
+        delta=f"{100*n_matched/len(combined_df):.1f}% with validated skills",
+        delta_color="off",
+    )
     for col, mode in zip([m2, m3, m4], ["Remote", "Onsite", "Hybrid"]):
         mask = combined_df["work_mode"] == mode
-        col.metric(mode, f"{100*mask.mean():.1f}%", f"{mask.sum():,} jobs")
-    m5.metric("Clean USD Sample", f"{len(sal_df):,}", f"Median ${sal_df['annual_salary'].median():,.0f}")
+        col.metric(
+            mode,
+            f"{100*mask.mean():.1f}%",
+            delta=f"{mask.sum():,} jobs",
+            delta_color="off",
+        )
+    m5.metric(
+        "Clean USD Sample",
+        f"{len(sal_df):,}",
+        delta=f"Median ${sal_df['annual_salary'].median():,.0f}",
+        delta_color="off",
+    )
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -164,8 +212,22 @@ with tab2:
     sim_role = s1.selectbox("Target Role", sorted(sal_df["role_category"].unique()))
     sim_level = s2.selectbox("Seniority", ["Entry", "Mid", "Senior", "Lead+"], index=2)
     sim_mode = s3.selectbox("Work Mode", sorted(sal_df["work_mode"].unique()))
-    known_skills = s4.multiselect("Skills You Already Know", sorted(master["skill_label"].unique()), default=["Python", "SQL"])
-    st.caption("Baseline reflects the market median for your target role, seniority, and work mode; your current skills filter recommendations and score stack compatibility.")
+
+    if "known_skills" not in st.session_state:
+        st.session_state.known_skills = ["Python", "SQL"]
+
+    known_skills = s4.multiselect(
+        "Skills You Already Know",
+        sorted(master["skill_label"].unique()),
+        key="known_skills",
+    )
+
+    st.caption("The baseline is the median salary among similar peer postings. Skill estimates are controlled regression associations, not guaranteed individual salary gains.")
+    with st.expander("How to interpret the salary simulator"):
+        st.markdown(
+            "- The baseline uses postings matched on role, seniority, and work mode.\n"
+            "- Estimates hold role, level, work mode, and data source constant.\n"
+        )
 
     peers = sal_df[(sal_df["role_category"] == sim_role) & (sal_df["level"] == sim_level) & (sal_df["work_mode"] == sim_mode)]
     filter_note = f"{len(peers)} matching peer jobs"
@@ -175,7 +237,7 @@ with tab2:
     if peers.empty:
         peers = sal_df[sal_df["role_category"] == sim_role]
         filter_note = f"{len(peers)} peers (all levels & work modes)"
-    base_salary = float(peers["annual_salary"].median())
+    base_salary = float(peers["annual_salary"].median()) if not peers.empty else float(sal_df["annual_salary"].median())
 
     known_ids = set(master.loc[master["skill_label"].isin(known_skills), "skill_id"])
     cands = master[~master["skill_label"].isin(known_skills)].dropna(subset=["adjusted_assoc_pct"]).copy()
@@ -192,12 +254,22 @@ with tab2:
     cands = cands.sort_values("adjusted_assoc_pct", ascending=False)
 
     b1, b2, b3 = st.columns(3)
-    b1.metric("Current Peer Baseline", f"${base_salary:,.0f}", filter_note)
+    b1.metric("Current Peer Baseline", f"${base_salary:,.0f}", delta=filter_note, delta_color="off")
     if not cands.empty:
         top_pay = cands.iloc[0]
         top_fit = cands.sort_values(["stack_fit", "adjusted_assoc_pct"], ascending=False).iloc[0]
-        b2.metric("Highest Salary Booster", top_pay["skill_label"], f"+${top_pay['dollar_boost']:,.0f}/yr (+{top_pay['adjusted_assoc_pct']:.1f}%)")
-        b3.metric("Best Natural Stack Fit", top_fit["skill_label"], f"Jaccard {top_fit['stack_fit']:.2f} | +${top_fit['dollar_boost']:,.0f}/yr")
+        b2.metric(
+            "Highest Salary Booster",
+            top_pay["skill_label"],
+            delta=f"+${top_pay['dollar_boost']:,.0f}/yr (+{top_pay['adjusted_assoc_pct']:.1f}%)",
+            delta_color="off",
+        )
+        b3.metric(
+            "Best Natural Stack Fit",
+            top_fit["skill_label"],
+            delta=f"Jaccard {top_fit['stack_fit']:.2f} | +${top_fit['dollar_boost']:,.0f}/yr",
+            delta_color="off",
+        )
 
     g1, g2 = st.columns(2)
     with g1:
@@ -219,13 +291,28 @@ with tab2:
 # Tab 3: Custom Condition & Multi-Skill Filter
 with tab3:
     f1, f2, f3 = st.columns(3)
-    f_roles = f1.multiselect("Role", sorted(sal_df["role_category"].unique()), default=sorted(sal_df["role_category"].unique()))
-    f_levels = f2.multiselect("Level", ["Entry", "Mid", "Senior", "Lead+"], default=["Entry", "Mid", "Senior", "Lead+"])
-    f_modes = f3.multiselect("Work Mode", sorted(sal_df["work_mode"].unique()), default=sorted(sal_df["work_mode"].unique()))
+    f_roles = f1.multiselect(
+        "Role",
+        sorted(sal_df["role_category"].unique()),
+        default=sorted(sal_df["role_category"].unique()),
+        key="filter_roles",
+    )
+    f_levels = f2.multiselect(
+        "Level",
+        ["Entry", "Mid", "Senior", "Lead+"],
+        default=["Entry", "Mid", "Senior", "Lead+"],
+        key="filter_levels",
+    )
+    f_modes = f3.multiselect(
+        "Work Mode",
+        sorted(sal_df["work_mode"].unique()),
+        default=sorted(sal_df["work_mode"].unique()),
+        key="filter_modes",
+    )
 
     sk1, sk2 = st.columns([3, 1])
-    req_skills = sk1.multiselect("Required Technical Skills", sorted(master["skill_label"].unique()))
-    logic = sk2.radio("Match Mode", ["ALL (AND)", "ANY (OR)"], horizontal=True)
+    req_skills = sk1.multiselect("Required Technical Skills", sorted(master["skill_label"].unique()), key="filter_skills")
+    logic = sk2.radio("Match Mode", ["ALL (AND)", "ANY (OR)"], horizontal=True, key="filter_logic")
 
     sub = sal_df[sal_df["role_category"].isin(f_roles) & sal_df["level"].isin(f_levels) & sal_df["work_mode"].isin(f_modes)]
     if req_skills:
@@ -258,6 +345,12 @@ with tab3:
 
 # Tab 4: Regression Drivers & Pairs
 with tab4:
+    with st.expander("How to interpret salary and pair results"):
+        st.markdown(
+            "- Salary lift is a controlled association, not a causal premium or guaranteed offer.\n"
+            "- Results are adjusted for role, level, work mode, and data source.\n"
+            "- Co-occurring pairs show market overlap; they do not prove that one skill causes the other."
+        )
     c1, c2 = st.columns([1.1, 1])
     with c1:
         st.subheader("Demand vs. Salary Lift Quadrant")
@@ -286,6 +379,14 @@ with tab4:
 
 # Tab 5: Skill Network & Communities
 with tab5:
+    with st.expander("How to interpret the skill network"):
+        st.markdown(
+            "- Nodes are skills and edges represent co-occurrence in the same posting.\n"
+            "- Edge thickness represents posting volume; Jaccard similarity adjusts for each skill's individual demand.\n"
+            "- Louvain communities are dense clusters of skills, not predefined occupation categories.\n"
+            "- Centrality rankings describe network position and are not direct evidence of a salary premium."
+        )
+
     n1, n2 = st.columns([1.4, 1])
     with n1:
         g1, g2, g3 = st.columns(3)

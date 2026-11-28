@@ -1,0 +1,13 @@
+beautifulsoup4
+ipython
+jupyter
+matplotlib
+networkx
+numpy
+pandas
+plotly
+requests
+scipy
+statsmodels
+streamlit
+tqdm
