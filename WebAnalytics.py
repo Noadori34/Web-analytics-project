@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import re
 import pandas as pd
 import plotly.express as px
@@ -223,11 +223,6 @@ with tab2:
     )
 
     st.caption("The baseline is the median salary among similar peer postings. Skill estimates are controlled regression associations, not guaranteed individual salary gains.")
-    with st.expander("How to interpret the salary simulator"):
-        st.markdown(
-            "- The baseline uses postings matched on role, seniority, and work mode.\n"
-            "- Estimates hold role, level, work mode, and data source constant.\n"
-        )
 
     peers = sal_df[(sal_df["role_category"] == sim_role) & (sal_df["level"] == sim_level) & (sal_df["work_mode"] == sim_mode)]
     filter_note = f"{len(peers)} matching peer jobs"
@@ -345,12 +340,6 @@ with tab3:
 
 # Tab 4: Regression Drivers & Pairs
 with tab4:
-    with st.expander("How to interpret salary and pair results"):
-        st.markdown(
-            "- Salary lift is a controlled association, not a causal premium or guaranteed offer.\n"
-            "- Results are adjusted for role, level, work mode, and data source.\n"
-            "- Co-occurring pairs show market overlap; they do not prove that one skill causes the other."
-        )
     c1, c2 = st.columns([1.1, 1])
     with c1:
         st.subheader("Demand vs. Salary Lift Quadrant")
@@ -379,19 +368,11 @@ with tab4:
 
 # Tab 5: Skill Network & Communities
 with tab5:
-    with st.expander("How to interpret the skill network"):
-        st.markdown(
-            "- Nodes are skills and edges represent co-occurrence in the same posting.\n"
-            "- Edge thickness represents posting volume; Jaccard similarity adjusts for each skill's individual demand.\n"
-            "- Louvain communities are dense clusters of skills, not predefined occupation categories.\n"
-            "- Centrality rankings describe network position and are not direct evidence of a salary premium."
-        )
-
     n1, n2 = st.columns([1.4, 1])
     with n1:
         g1, g2, g3 = st.columns(3)
-        min_w = g1.slider("Min Co-Occurrence Weight", 20, 400, 111, 5)
-        color_by = g2.selectbox("Node Color", ["Louvain Community", "Salary Lift (%)"])
+        min_w = g1.slider("Min Shared Job Postings", 20, 400, 111, 5)
+        color_by = g2.selectbox("Node Category", ["Louvain Community", "Salary Lift (%)"])
         focus = g3.selectbox("Spotlight Skill", ["All Skills"] + sorted(master["skill_label"].unique()))
 
         vis_e = edges[edges["job_count"] >= min_w]
@@ -421,14 +402,34 @@ with tab5:
         show_fig(fig_g, height=550, xaxis=dict(visible=False), yaxis=dict(visible=False))
 
     with n2:
-        st.subheader("Top Core Ecosystem Skills")
-        st.caption("Most in-demand skills across all tech postings, colored by tech stack cluster.")
-        top_c = master.sort_values("demand_pct_full", ascending=False).head(15).iloc[::-1]
-        fig_c = px.bar(
-            top_c, x="demand_pct_full", y="skill_label", color="community_label", orientation="h", text="demand_pct_full",
-            color_discrete_map=COLORS, labels={"demand_pct_full": "Share of Job Postings (%)", "skill_label": "Skill", "community_label": "Tech Stack"})
-        fig_c.update_traces(texttemplate="%{x:.1f}%", textposition="outside")
-        show_fig(fig_c, height=550, r=40)
+        if focus == "All Skills":
+            st.subheader("Strongest Tech Stack Pairings")
+            st.caption("Top skill combinations by overlap similarity (Jaccard index).")
+            top_e = edges.sort_values("jaccard", ascending=False).head(12).iloc[::-1].copy()
+            top_e["pair"] = top_e["label_1"] + " + " + top_e["label_2"]
+            fig_c = px.bar(
+                top_e, x="jaccard", y="pair", orientation="h", text="jaccard",
+                color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "pair": ""},
+            )
+            fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
+        else:
+            st.subheader(f"Top Companion Skills for {focus}")
+            st.caption(f"Skills most tightly paired with {focus} across postings.")
+            sub_e = edges[(edges["label_1"] == focus) | (edges["label_2"] == focus)].copy()
+            sub_e["partner"] = sub_e.apply(lambda r: r["label_2"] if r["label_1"] == focus else r["label_1"], axis=1)
+            sub_e = sub_e.sort_values("jaccard", ascending=False).head(12).iloc[::-1]
+            fig_c = px.bar(
+                sub_e, x="jaccard", y="partner", orientation="h", text="jaccard",
+                color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "partner": ""},
+            )
+            fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
+
+        show_fig(fig_c, height=550, r=45)
 
     st.subheader("Detected Tech Stack Clusters")
-    st.dataframe(comm_df.drop(columns=["all_skills"], errors="ignore"), use_container_width=True, hide_index=True)
+    st.dataframe(comm_df.drop(columns=["all_skills", "community_id", "share_of_all_jobs_pct"], errors="ignore").rename(columns={
+        "community_label": "Tech Stack Cluster",
+        "n_skills": "Skills in Cluster",
+        "jobs_mentioning_any_member": "Jobs having at least one member",
+        "top_skills" : "Top Skills"})
+                 , use_container_width=True, hide_index=True)
