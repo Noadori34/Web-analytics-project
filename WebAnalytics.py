@@ -100,11 +100,10 @@ def load_data():
     combined = pd.read_csv(required_files["combined postings"])
     skills_clean = pd.read_csv(required_files["clean skills"])
     freq = pd.read_csv(required_files["skill frequency"])
-    by_seniority = pd.read_csv(d2 / "skill_by_seniority.csv")
-    by_workmode = pd.read_csv(d2 / "skill_by_workmode.csv")
+    by_seniority = pd.read_csv(required_files["seniority demand"])
+    by_workmode = pd.read_csv(required_files["work mode demand"])
     sal_df = pd.read_csv(required_files["salary sample"])
     sal_coef = pd.read_csv(required_files["salary coefficients"]).drop(columns=["skill"], errors="ignore")
-    metrics_df = pd.read_csv(required_files["salary model metrics"])
     centrality = pd.read_csv(required_files["centrality"])
     edges = pd.read_csv(required_files["network edges"])
     comm_df = pd.read_csv(required_files["community summary"])
@@ -129,10 +128,10 @@ def load_data():
 
     master[["x", "y"]] = master[["x", "y"]].fillna(0.0)
 
-    return combined, skills_clean, freq, by_seniority, by_workmode, sal_df, metrics_df, comm_df, master, edges
+    return combined, skills_clean, freq, by_seniority, by_workmode, sal_df, comm_df, master, edges
 
 
-combined_df, skills_clean_df, freq_df, by_seniority_df, by_workmode_df, sal_df, metrics_df, comm_df, master, edges = load_data()
+combined_df, skills_clean_df, freq_df, by_seniority_df, by_workmode_df, sal_df, comm_df, master, edges = load_data()
 
 st.title("🛠️ Skill Dynamics & Compensation in the Tech Job Market")
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -405,25 +404,19 @@ with tab5:
         if focus == "All Skills":
             st.subheader("Strongest Tech Stack Pairings")
             st.caption("Top skill combinations by overlap similarity (Jaccard index).")
-            top_e = edges.sort_values("jaccard", ascending=False).head(12).iloc[::-1].copy()
-            top_e["pair"] = top_e["label_1"] + " + " + top_e["label_2"]
-            fig_c = px.bar(
-                top_e, x="jaccard", y="pair", orientation="h", text="jaccard",
-                color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "pair": ""},
+            df_c = edges.sort_values("jaccard", ascending=False).head(12).iloc[::-1].assign(
+                label=lambda d: d["label_1"] + " + " + d["label_2"]
             )
-            fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
         else:
             st.subheader(f"Top Companion Skills for {focus}")
             st.caption(f"Skills most tightly paired with {focus} across postings.")
-            sub_e = edges[(edges["label_1"] == focus) | (edges["label_2"] == focus)].copy()
-            sub_e["partner"] = sub_e.apply(lambda r: r["label_2"] if r["label_1"] == focus else r["label_1"], axis=1)
-            sub_e = sub_e.sort_values("jaccard", ascending=False).head(12).iloc[::-1]
-            fig_c = px.bar(
-                sub_e, x="jaccard", y="partner", orientation="h", text="jaccard",
-                color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "partner": ""},
-            )
-            fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
+            df_c = edges[(edges["label_1"] == focus) | (edges["label_2"] == focus)].assign(
+                label=lambda d: d["label_2"].where(d["label_1"] == focus, d["label_1"])
+            ).sort_values("jaccard", ascending=False).head(12).iloc[::-1]
 
+        fig_c = px.bar(df_c, x="jaccard", y="label", orientation="h", text="jaccard",
+                       color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "label": ""})
+        fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
         show_fig(fig_c, height=550, r=45)
 
     st.subheader("Detected Tech Stack Clusters")
