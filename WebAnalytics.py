@@ -20,15 +20,12 @@ st.markdown(
         padding: 14px 18px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
-
     div[data-testid="stMetric"] * {
         color: var(--text-color);
     }
-
     [data-testid="stMetricDelta"] svg {
         display: none;
     }
-
     [data-testid="stMetricDelta"] {
         width: fit-content;
         border-radius: 999px;
@@ -84,7 +81,6 @@ def load_data():
         "work mode demand": d2 / "skill_by_workmode.csv",
         "salary sample": d3 / "salary_analysis_sample.csv",
         "salary coefficients": d3 / "salary_coefficients.csv",
-        "salary model metrics": d3 / "salary_model_results.csv",
         "centrality": d4 / "centrality_results.csv",
         "network edges": d4 / "network_edges.csv",
         "community summary": d4 / "community_summary.csv",
@@ -207,15 +203,16 @@ with tab1:
 
 # Tab 2: Salary Boost Simulator
 with tab2:
-    s1, s2, s3, s4 = st.columns([1.2, 1, 1, 1.8])
+    s1, s2, s3, s4, s5 = st.columns([1.2, 1, 1, 1, 1.8])
     sim_role = s1.selectbox("Target Role", sorted(sal_df["role_category"].unique()))
     sim_level = s2.selectbox("Seniority", ["Entry", "Mid", "Senior", "Lead+"], index=2)
     sim_mode = s3.selectbox("Work Mode", sorted(sal_df["work_mode"].unique()))
+    sim_source = s4.selectbox("Source", ["All Sources", "Himalayas", "Muse"])
 
     if "known_skills" not in st.session_state:
         st.session_state.known_skills = ["Python", "SQL"]
 
-    known_skills = s4.multiselect(
+    known_skills = s5.multiselect(
         "Skills You Already Know",
         sorted(master["skill_label"].unique()),
         key="known_skills",
@@ -223,14 +220,28 @@ with tab2:
 
     st.caption("The baseline is the median salary among similar peer postings. Skill estimates are controlled regression associations, not guaranteed individual salary gains.")
 
-    peers = sal_df[(sal_df["role_category"] == sim_role) & (sal_df["level"] == sim_level) & (sal_df["work_mode"] == sim_mode)]
-    filter_note = f"{len(peers)} matching peer jobs"
+    if sim_source == "All Sources":
+        base_pool = sal_df
+    elif "source" in sal_df.columns:
+        base_pool = sal_df[sal_df["source"].str.lower() == sim_source.lower()]
+    else:
+        src_uids = set(combined_df.loc[combined_df["source"].str.lower() == sim_source.lower(), "job_uid"])
+        base_pool = sal_df[sal_df["job_uid"].isin(src_uids)]
+
+    peers = base_pool[(base_pool["role_category"] == sim_role) & (base_pool["level"] == sim_level) & (base_pool["work_mode"] == sim_mode)]
+    filter_note = f"{len(peers)} matching peer jobs ({sim_source})"
+    if len(peers) < 5 and sim_source != "All Sources":
+        peers = sal_df[(sal_df["role_category"] == sim_role) & (sal_df["level"] == sim_level) & (sal_df["work_mode"] == sim_mode)]
+        filter_note = f"{len(peers)} peers (All Sources — sparse {sim_source}, {sim_mode} sample)"
+
     if len(peers) < 5:
         peers = sal_df[(sal_df["role_category"] == sim_role) & (sal_df["level"] == sim_level)]
-        filter_note = f"{len(peers)} peers (all work modes — sparse {sim_mode} sample)"
+        filter_note = f"{len(peers)} peers (All Sources & work modes — sparse {sim_mode} sample)"
+
     if peers.empty:
         peers = sal_df[sal_df["role_category"] == sim_role]
-        filter_note = f"{len(peers)} peers (all levels & work modes)"
+        filter_note = f"{len(peers)} peers (All Sources, levels & work modes)"
+
     base_salary = float(peers["annual_salary"].median()) if not peers.empty else float(sal_df["annual_salary"].median())
 
     known_ids = set(master.loc[master["skill_label"].isin(known_skills), "skill_id"])
@@ -334,7 +345,7 @@ with tab3:
                 if r.skill_label not in req_skills and r.skill_col in sub.columns and sub[r.skill_col].sum() > 0]
             comp_df = pd.DataFrame(comp).sort_values("Jobs", ascending=False).head(15).iloc[::-1]
             fig = px.bar(comp_df, x="Share (%)", y="Skill", orientation="h", text="Jobs")
-            fig.update_traces(texttemplate="%{x:.1f}% (%{text})", textposition="inside")
+            fig.update_traces(texttemplate="%{x:.1f}% (%{text})", textposition="inside", textfont_color="black")
             show_fig(fig, height=400, r=40)
 
 # Tab 4: Regression Drivers & Pairs
@@ -345,8 +356,8 @@ with tab4:
         fig = px.scatter(
             master.dropna(subset=["adjusted_assoc_pct"]), x="demand_pct_full", y="adjusted_assoc_pct", size="pagerank",
             color="community_label", text="skill_label", color_discrete_map=COLORS,
-            labels={"demand_pct_full": "Market Demand (%)", "adjusted_assoc_pct": "Salary Lift (%)"},
-            hover_data={"skill_label": False, "pagerank": False, "community_label": True, "demand_pct_full": ":.1f", "adjusted_assoc_pct": ":.1f"})
+            labels={"demand_pct_full": "Market Demand (%)", "adjusted_assoc_pct": "Salary Lift (%)", "pagerank": "Ecosystem Centrality", "community_label":"Community"},
+            hover_data={"skill_label": False, "pagerank": ":.2f", "community_label": True, "demand_pct_full": ":.1f", "adjusted_assoc_pct": ":.1f"})
         fig.add_hline(y=0, line_dash="dash", line_color="#94a3b8")
         fig.update_traces(textposition="top center")
         show_fig(fig, height=550)
@@ -393,10 +404,12 @@ with tab5:
             for clab, grp in vis_nodes.groupby("community_label"):
                 fig_g.add_trace(go.Scatter(
                     x=grp["x"], y=grp["y"], mode="markers+text", name=clab, text=grp["skill_label"], textposition="top center",
+                    hovertemplate="<b>%{text}</b><extra></extra>",
                     marker=dict(size=10 + grp["demand_pct_full"] * 0.6, color=COLORS.get(clab, "#38bdf8"))))
         else:
             fig_g.add_trace(go.Scatter(
                 x=vis_nodes["x"], y=vis_nodes["y"], mode="markers+text", text=vis_nodes["skill_label"], textposition="top center",
+                hovertemplate="<b>%{text}</b><extra></extra>",
                 marker=dict(size=10 + vis_nodes["demand_pct_full"] * 0.6, color=vis_nodes["adjusted_assoc_pct"].fillna(0), colorscale="RdYlGn", cmid=0, colorbar=dict(title="Lift %"))))
         show_fig(fig_g, height=550, xaxis=dict(visible=False), yaxis=dict(visible=False))
 
@@ -415,7 +428,8 @@ with tab5:
             ).sort_values("jaccard", ascending=False).head(12).iloc[::-1]
 
         fig_c = px.bar(df_c, x="jaccard", y="label", orientation="h", text="jaccard",
-                       color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "label": ""})
+                       color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "label": ""},
+                       hover_data={"jaccard": ":.2f", "label": False})
         fig_c.update_traces(texttemplate="%{x:.2f}", textposition="inside")
         show_fig(fig_c, height=550, r=45)
 
