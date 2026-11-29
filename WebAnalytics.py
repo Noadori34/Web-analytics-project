@@ -191,7 +191,7 @@ with tab1:
         st.subheader(f"Top {top_k} Demanded Skills")
         sk_df = freq_df.sort_values("demand_pct", ascending=False).head(top_k).iloc[::-1]
         fig = px.bar(sk_df, x="demand_pct", y="skill_label", orientation="h", text="job_count", color_discrete_sequence=PALETTE)
-        fig.update_traces(texttemplate="%{x:.1f}% (%{text:,})", textposition="outside")
+        fig.update_traces(texttemplate="%{x:.1f}% (%{text:,})", textposition="inside")
         show_fig(fig, height=500, r=40, xaxis_title="Share of Postings (%)", yaxis_title="")
 
     with r2:
@@ -269,7 +269,7 @@ with tab2:
     with g1:
         st.subheader("Estimated Annual Salary Boost ($)")
         fig = px.bar(cands.head(15).iloc[::-1], x="dollar_boost", y="skill_label", orientation="h", text="adjusted_assoc_pct")
-        fig.update_traces(texttemplate="+$%{x:,.0f} (%{text:+.1f}%)", textposition="outside", marker_color="#9c179e")
+        fig.update_traces(texttemplate="+$%{x:,.0f} (%{text:+.1f}%)", textposition="inside", marker_color="#9c179e")
         show_fig(fig, height=450, r=65, xaxis_title="Estimated Gain (USD)", yaxis_title="")
 
     with g2:
@@ -334,7 +334,7 @@ with tab3:
                 if r.skill_label not in req_skills and r.skill_col in sub.columns and sub[r.skill_col].sum() > 0]
             comp_df = pd.DataFrame(comp).sort_values("Jobs", ascending=False).head(15).iloc[::-1]
             fig = px.bar(comp_df, x="Share (%)", y="Skill", orientation="h", text="Jobs")
-            fig.update_traces(texttemplate="%{x:.1f}% (%{text})", textposition="outside")
+            fig.update_traces(texttemplate="%{x:.1f}% (%{text})", textposition="inside")
             show_fig(fig, height=400, r=40)
 
 # Tab 4: Regression Drivers & Pairs
@@ -416,7 +416,7 @@ with tab5:
 
         fig_c = px.bar(df_c, x="jaccard", y="label", orientation="h", text="jaccard",
                        color_discrete_sequence=PALETTE, labels={"jaccard": "Jaccard Similarity", "label": ""})
-        fig_c.update_traces(texttemplate="%{x:.2f}", textposition="outside")
+        fig_c.update_traces(texttemplate="%{x:.2f}", textposition="inside")
         show_fig(fig_c, height=550, r=45)
 
     st.subheader("Detected Tech Stack Clusters")
