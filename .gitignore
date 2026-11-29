@@ -7,15 +7,3 @@ env/
 
 # Python cache and build artifacts
 __pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-build/
-dist/
-
-# Jupyter checkpoints
-.ipynb_checkpoints/
-
-# Local editor settings
-.vs/
-.vscode/
