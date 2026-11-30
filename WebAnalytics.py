@@ -131,7 +131,7 @@ combined_df, skills_clean_df, freq_df, by_seniority_df, by_workmode_df, sal_df, 
 
 st.title("🛠️ Skill Dynamics & Compensation in the Tech Job Market")
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "1. Full Market Overview", "2. Salary Boost Simulator", "3. Custom Skill & Role Filter",
+    "1. Full Market Overview", "2. Salary Boost Simulator", "3. Skill & Role Filter",
     "4. Compensation Drivers & Pairs", "5. Skill Network & Communities",
 ])
 
@@ -156,7 +156,7 @@ with tab1:
             delta_color="off",
         )
     m5.metric(
-        "Clean USD Sample",
+        "Clean USD Listings",
         f"{len(sal_df):,}",
         delta=f"Median ${sal_df['annual_salary'].median():,.0f}",
         delta_color="off",
@@ -176,7 +176,7 @@ with tab1:
         show_fig(fig, height=300, showlegend=False)
 
     with c3:
-        st.subheader("Standardized Role Categories")
+        st.subheader("Role Categories Split")
         rc = sal_df["role_category"].value_counts().reset_index()
         fig = px.bar(rc.iloc[::-1], x="count", y="role_category", orientation="h", text="count", color_discrete_sequence=PALETTE)
         fig.update_traces(textposition="inside")
@@ -191,8 +191,8 @@ with tab1:
         show_fig(fig, height=500, r=40, xaxis_title="Share of Postings (%)", yaxis_title="")
 
     with r2:
-        st.subheader("Demand Heatmap by Segment")
-        seg_pick = st.radio("Segment By", ["Seniority", "Work Mode"], horizontal=True)
+        st.subheader("Demand Heatmap")
+        seg_pick = st.radio("Divided By", ["Seniority", "Work Mode"], horizontal=True)
         top12 = freq_df.sort_values("demand_pct", ascending=False).head(12)["skill_label"].tolist()
         if seg_pick == "Seniority":
             piv = by_seniority_df[by_seniority_df["level"] != "Intern"].pivot(index="skill_label", columns="level", values="demand_pct")
@@ -288,7 +288,9 @@ with tab2:
         fig = px.scatter(
             cands, x="stack_fit", y="adjusted_assoc_pct", size="demand_pct_full",
             color="community_label", text="skill_label", color_discrete_map=COLORS,
-            labels={"stack_fit": "Avg Jaccard with Your Skills", "adjusted_assoc_pct": "Controlled Salary Lift (%)"})
+            labels={"stack_fit": "Compatibility with Your Stack", "adjusted_assoc_pct": "Controlled Salary Lift (%)",
+                    "demand_pct_full":"Demand Percentage", "skill_label":"Skill"},
+            hover_data={"demand_pct_full":":.2f", "stack_fit":":.2f"})
         fig.add_hline(y=0, line_dash="dash", line_color="#94a3b8")
         fig.update_traces(textposition="top center")
         show_fig(fig, height=450)
@@ -335,7 +337,8 @@ with tab3:
         c1, c2 = st.columns(2)
         with c1:
             st.subheader("Salary Distribution")
-            show_fig(px.histogram(sub, x="annual_salary", color="level", nbins=30, marginal="box"), height=400)
+            show_fig(px.histogram(sub, x="annual_salary", color="level", nbins=30, marginal="box",
+                                  labels={"count": "Count", "annual_salary":"Annual Salary"}), height=400)
 
         with c2:
             st.subheader("Top Companion Skills in Filtered Jobs")
@@ -436,7 +439,7 @@ with tab5:
     st.subheader("Detected Tech Stack Clusters")
     st.dataframe(comm_df.drop(columns=["all_skills", "community_id", "share_of_all_jobs_pct"], errors="ignore").rename(columns={
         "community_label": "Tech Stack Cluster",
-        "n_skills": "Skills in Cluster",
+        "number_of_skills": "Skills in Cluster",
         "jobs_mentioning_any_member": "Jobs having at least one member",
         "top_skills" : "Top Skills"})
                  , use_container_width=True, hide_index=True)
