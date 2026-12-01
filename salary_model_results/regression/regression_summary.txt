@@ -3,8 +3,8 @@
 Dep. Variable:             log_salary   R-squared:                       0.439
 Model:                            OLS   Adj. R-squared:                  0.434
 Method:                 Least Squares   F-statistic:                     73.88
-Date:                Sat, 28 Nov 2026   Prob (F-statistic):               0.00
-Time:                        00:32:08   Log-Likelihood:                -625.06
+Date:                Tue, 01 Dec 2026   Prob (F-statistic):               0.00
+Time:                        17:01:38   Log-Likelihood:                -625.06
 No. Observations:                5833   AIC:                             1366.
 Df Residuals:                    5775   BIC:                             1753.
 Df Model:                          57                                         
